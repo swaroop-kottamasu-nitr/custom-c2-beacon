@@ -1,206 +1,254 @@
-Custom C2 Beacon (Mini-Project 1)
+# Custom C2 Beacon (Mini-Project 1)
 
-«Disclaimer: This project is developed strictly for educational and defensive cybersecurity research in an isolated local environment. All communication is restricted to localhost ("127.0.0.1"). It does not target external systems or execute arbitrary shell commands.»
+> **Scope:** This is a local-only educational simulation intended to run on `127.0.0.1`.
+> It uses a small set of predefined harmless task identifiers. It does not implement
+> stealth, persistence, arbitrary shell-command execution, or detection evasion.
 
-Overview
+## Overview
 
-Custom C2 Beacon is a Python-based Command and Control (C2) simulation that demonstrates how a central server can communicate with registered agents, send predefined tasks, receive periodic check-ins, and manage task execution.
+Custom C2 Beacon is a Python client-server project for learning how command-and-control
+communication can be structured and how defenders can monitor it.
 
-The project explores the architecture and communication patterns commonly associated with C2 infrastructure while keeping the implementation safe, transparent, and restricted to a local lab.
+The current milestone implements the Flask server component. The server can register
+agents, receive heartbeat messages, queue a limited set of approved tasks, and provide
+pending tasks to a registered agent.
 
-Objectives
+The agent component, encrypted communication, task-result reporting, and traffic-analysis
+features are not yet implemented. This README separates current functionality from
+planned work.
 
-- Understand the architecture of Command and Control systems.
-- Build a central server using Python and Flask.
-- Implement agent registration and heartbeat communication.
-- Develop a task queue for controlled task distribution.
-- Implement an agent with an explicitly restricted action allowlist.
-- Explore authenticated and encrypted communication.
-- Understand network traffic monitoring and defensive detection techniques.
+## Project Goals
 
-Architecture
+- Understand a basic client-server check-in workflow.
+- Track registered agents and their last check-in time.
+- Queue only explicitly allowlisted, harmless tasks.
+- Learn how task requests and responses can be represented using JSON.
+- Build toward visible logging and defensive traffic analysis.
+- Keep all testing inside a local lab environment.
 
-The project follows a client-server architecture.
+## Current Architecture
 
-                 LOCAL LAB ENVIRONMENT
-                    127.0.0.1
+At this stage, the project contains a Flask server that exposes a small HTTP API.
 
-              +----------------------+
-              |     C2 SERVER        |
-              |                      |
-              |  Flask REST API      |
-              |  Agent Management    |
-              |  Task Queue          |
-              |  Session Tracking    |
-              +----------+-----------+
-                         |
-                  Local HTTP API
-                         |
-              +----------v-----------+
-              |    BEACON AGENT      |
-              |                      |
-              |  Agent Registration  |
-              |  Heartbeat           |
-              |  Task Polling        |
-              |  Allowlisted Actions |
-              +----------------------+
+```text
+                 Local machine
+        ┌──────────────────────────┐
+        │                          │
+        │  Test client / future    │
+        │  local agent             │
+        │          │               │
+        │          │ HTTP + JSON   │
+        │          ▼               │
+        │  ┌───────────────────┐   │
+        │  │    server.py      │   │
+        │  │   Flask server    │   │
+        │  └─────────┬─────────┘   │
+        │            │             │
+        │     In-memory state      │
+        │     - agents             │
+        │     - tasks              │
+        │                          │
+        └──────────────────────────┘
+                 127.0.0.1:8000
+```
 
-Components
+### Current server endpoints
 
-- "server.py": Flask-based central server responsible for agent registration, heartbeat handling, task creation, and task distribution.
-- "agent.py": Planned Python agent responsible for registering with the server, sending periodic heartbeats, receiving tasks, and handling permitted actions.
-- "config.py": Planned configuration module for shared project settings.
-- "logs/": Directory reserved for session and communication logs.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/` | Returns service name and status. |
+| `POST` | `/register` | Registers an agent using an `agent_id`. |
+| `POST` | `/heartbeat` | Updates the last-seen time for a registered agent. |
+| `GET` | `/tasks/<agent_id>` | Returns pending tasks assigned to that agent and marks them as sent. |
+| `POST` | `/task` | Queues an approved task for a registered agent. |
+| `GET` | `/agents` | Lists registered agents and their current status. |
 
-Repository Structure
+## Current Task Allowlist
 
+The server currently accepts only these task names:
+
+- `get_time`
+- `get_hostname`
+
+These are task identifiers, not arbitrary shell commands. The current server queues tasks;
+an agent that performs them has not yet been added.
+
+Any task name outside the allowlist is rejected.
+
+## Repository Structure
+
+The confirmed current files are:
+
+```text
 custom-c2-beacon/
 ├── server.py
-├── agent.py
-├── config.py
-├── requirements.txt
-├── README.md
-└── logs/
+└── README.txt
+```
 
-Prerequisites
+Update this section as additional files are actually created. The agent, configuration,
+logging, and cryptography modules are planned components and are not represented as
+implemented here.
 
-- Python 3.10 or later
-- Basic Python knowledge
-- Understanding of HTTP and client-server communication
-- A local development environment
+## Requirements
 
-Installation
+- Python 3
+- Flask
 
-Clone the repository:
+Install Flask in your active virtual environment:
 
-git clone https://github.com/swaroop-kottamasu-nitr/custom-c2-beacon.git
-cd custom-c2-beacon
+```bash
+pip install flask
+```
 
-Create and activate a virtual environment:
+## Running the Server
 
-python3 -m venv venv
+From the project directory, run:
 
-Linux/macOS:
-
-source venv/bin/activate
-
-Windows:
-
-venv\Scripts\activate
-
-Install dependencies:
-
-pip install -r requirements.txt
-
-Running the Project
-
-1. Start the C2 Server
-
+```bash
 python server.py
+```
 
-The Flask server runs locally at:
+The server listens on:
 
+```text
 http://127.0.0.1:8000
+```
 
-2. Verify Server Availability
+It is bound to the loopback interface and is intended for local testing only.
 
-Open another terminal and run:
+## Testing the Current API
 
+Keep the server running in one terminal. Run the following commands in another terminal.
+
+### 1. Check the server status
+
+```bash
 curl http://127.0.0.1:8000/
+```
 
-Expected response:
+### 2. Register a test agent
 
-{
-  "service": "Custom C2 Beacon - Local Lab",
-  "status": "running"
-}
-
-3. Register a Test Agent
-
+```bash
 curl -X POST http://127.0.0.1:8000/register \
--H "Content-Type: application/json" \
--d '{"agent_id":"agent-001"}'
+  -H "Content-Type: application/json" \
+  -d '{"agent_id":"agent-001"}'
+```
 
-4. View Registered Agents
+### 3. List registered agents
 
+```bash
 curl http://127.0.0.1:8000/agents
+```
 
-Additional agent functionality will be documented as implementation progresses.
+### 4. Queue an approved task
 
-Communication and Task Management
+```bash
+curl -X POST http://127.0.0.1:8000/task \
+  -H "Content-Type: application/json" \
+  -d '{"agent_id":"agent-001","action":"get_time"}'
+```
 
-The initial server implementation provides the following API endpoints:
+You can also use `get_hostname` as the action.
 
-Endpoint| Method| Purpose
-"/"| GET| Check server availability
-"/register"| POST| Register an agent
-"/heartbeat"| POST| Update agent status
-"/agents"| GET| List registered agents
-"/task"| POST| Create an allowlisted task
-"/tasks/<agent_id>"| GET| Retrieve pending tasks
+### 5. Retrieve queued tasks
 
-Allowed Actions
+```bash
+curl http://127.0.0.1:8000/tasks/agent-001
+```
 
-The server currently accepts only these predefined task identifiers:
+### 6. Send a heartbeat
 
-- "get_time"
-- "get_hostname"
+```bash
+curl -X POST http://127.0.0.1:8000/heartbeat \
+  -H "Content-Type: application/json" \
+  -d '{"agent_id":"agent-001"}'
+```
 
-Arbitrary shell commands are not accepted.
+The server stores agent and task information in memory. Restarting the server clears this
+state.
 
-Security Considerations
+## Communication Workflow
 
-Security is an important part of this project.
+The server-side workflow currently supported is:
 
-- The server binds exclusively to "127.0.0.1".
-- Task identifiers are restricted through an explicit allowlist.
-- Arbitrary command execution is not part of the implementation.
-- Thread synchronization is used when accessing shared server state.
-- Encryption and authenticated communication are planned enhancements, not yet implemented in the initial server.
-- This prototype is not intended for production deployment.
+1. A client registers an agent ID through `/register`.
+2. The server records the agent and its last-seen timestamp.
+3. A client can send a heartbeat through `/heartbeat`.
+4. A task can be queued for a registered agent through `/task`.
+5. The agent-specific `/tasks/<agent_id>` endpoint returns pending tasks and marks them
+   as sent.
 
-Defensive Detection and Monitoring
+A working beacon agent and task-result callback are future implementation steps.
 
-The project will explore how defenders can identify C2-like communication patterns.
+## Encryption
 
-Areas of investigation include:
+Encrypted communication is a planned project milestone, not part of the current server
+implementation.
 
-- Repeated periodic HTTP requests.
-- Unusual communication patterns between processes.
-- Unexpected network connections.
-- Process activity associated with network-connected applications.
-- Network traffic inspection using Wireshark or tcpdump.
+When this feature is added, document the actual cryptographic design and key-handling
+approach. Do not describe encryption as implemented until it has been added and tested.
 
-The goal is to understand how C2 communication can be detected and monitored from a defensive security perspective.
+## Logging and Monitoring
 
-Development Roadmap
+The current server keeps agent and task state in memory. Persistent application logs and
+network-traffic analysis have not yet been implemented.
 
-- [x] Initial Server: Flask server and REST API setup.
-- [x] Agent Management: Agent registration and heartbeat endpoints.
-- [x] Task Management: Task creation, queueing, and retrieval.
-- [ ] Beacon Agent: Implement the Python client.
-- [ ] Communication Security: Add authenticated encrypted communication.
-- [ ] Task Handling: Implement allowlisted task execution and result reporting.
-- [ ] Logging: Add structured session and task logs.
-- [ ] Traffic Analysis: Inspect and document network communication.
-- [ ] Final Testing: Verify functionality and review security controls.
+Planned defensive observations include:
 
-Learning Outcomes
+- Agent registration and heartbeat frequency.
+- Repeated requests to task-polling endpoints.
+- Unusual request timing or volume.
+- Task identifiers and task status transitions.
+- Connections made by the local test process.
 
-By completing this project, the expected learning outcomes include:
+## Defensive Detection and Mitigation
 
-- Understanding C2 client-server architecture.
-- Working with Python networking and REST APIs.
-- Understanding agent registration and heartbeat mechanisms.
-- Implementing controlled task distribution.
-- Learning the fundamentals of secure communication.
-- Recognizing network patterns associated with C2 infrastructure.
-- Understanding defensive monitoring and detection techniques.
+Command-and-control-style communication can be investigated defensively by monitoring:
 
-Author
+- Repeated periodic check-ins from a process.
+- Unexpected outbound connections.
+- Unusual request timing, size, or frequency.
+- Processes that make unexpected network connections.
+- Endpoint process-creation and network-connection telemetry.
 
-Swaroop Kottamasu
+Useful defensive practices include network segmentation, restrictive egress rules,
+least-privilege execution, application allowlisting, and reviewing endpoint/network logs.
 
-NIT Rourkela | Computer Science and Engineering
+## Safety and Limitations
 
----
+- Run the lab only on systems you own or are authorized to test.
+- Keep the server bound to `127.0.0.1` for this local exercise.
+- Use only the predefined harmless task identifiers.
+- Do not add arbitrary command execution, persistence, credential collection, or stealth
+  behavior.
+- The current server has no authentication or encryption and is not suitable for exposure
+  to a network.
+- Agent state and queued tasks are stored in memory and are lost when the server stops.
+
+## Project Status
+
+### Implemented in the current server code
+
+- [x] Flask server bound to `127.0.0.1:8000`.
+- [x] Basic service-status endpoint.
+- [x] Agent registration.
+- [x] Agent heartbeat handling.
+- [x] In-memory agent and task tracking.
+- [x] Task allowlist containing `get_time` and `get_hostname`.
+- [x] Task queueing and retrieval endpoints.
+
+### Planned
+
+- [ ] Implement a local agent that performs only the approved harmless tasks.
+- [ ] Add a task-result submission endpoint.
+- [ ] Add structured application logging.
+- [ ] Add authenticated communication.
+- [ ] Add and test an appropriate encryption design.
+- [ ] Create an architecture diagram based on the final implementation.
+- [ ] Capture and inspect local lab traffic for defensive analysis.
+- [ ] Complete a final security and functionality review.
+
+## Disclaimer
+
+This repository is for educational use in a controlled local environment. It is not
+intended for deployment against third-party systems or for unauthorized access.
